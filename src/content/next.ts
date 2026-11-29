@@ -8,9 +8,9 @@
 export const NEXT_GATHERING = {
   date: 'Saturday, December 5, 2026',
   dateIso: '2026-12-05',
-  // [DRAFT — Cheryl to confirm] The passage (or topic) for this Saturday.
-  // Leave '' until Cheryl supplies it. Never invent a passage. While it is
-  // empty, the site shows no passage line at all.
-  passage: '',
+  // Confirmed by King 2026-11-29: this Saturday's passage is John 11:17-19.
+  // Who updates this field weekly is still open — see the words file.
+  // Never invent a passage, topic, or summary beyond the reference itself.
+  passage: 'John 11:17-19',
   note: '',
 } as const

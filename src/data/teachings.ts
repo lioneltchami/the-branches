@@ -10,9 +10,9 @@
 // - id: the YouTube video ID. Videos are embedded from YouTube on demand
 //   (click to play) — never self-host video files on GitHub Pages.
 //
-// [DRAFT — Cheryl to confirm] The "Currently studying" header in App.tsx
-// (book + next Saturday's passage) is a draft until Cheryl confirms the
-// current book/position and the passage. The archive below it lists only
+// The "Currently studying" header in App.tsx (book + next Saturday's
+// passage) now reads from src/content/next.ts — King confirmed 2026-11-29
+// the fellowship is at John 11:17-19. The archive below it lists only
 // the four existing videos, under "From the archive", never mixed into
 // the current series.
 export type Teaching = {

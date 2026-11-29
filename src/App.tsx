@@ -536,7 +536,7 @@ function App() {
               <p className="join__note">
                 Tell us whether you are coming to a Calgary home or joining on Zoom, and how many
                 adults and children. We reply within a day with the address or the Zoom link.
-                Ask us about staying in touch between Saturdays.
+                We have a WhatsApp group for staying in touch between Saturdays — ask us about joining it when you write, and we will send you the invite.
               </p>
             </div>
             <JoinForm contactEmail={CONTACT_EMAIL} />
