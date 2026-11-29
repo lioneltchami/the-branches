@@ -1,9 +1,36 @@
-import { useEffect, useId, useRef, useState, type FormEvent, type MouseEvent } from 'react'
+import { useEffect, useId, useRef, useState, type MouseEvent } from 'react'
 import './App.css'
+import { READING } from './content/reading'
+import { NEXT_GATHERING } from './content/next'
+import { BELIEFS } from './content/beliefs'
+import { TEACHINGS, TEACHING_PLAYLIST_ID, type Teaching } from './data/teachings'
+import { GALLERY_PHOTOS } from './data/photos'
+import {
+  buildIcs,
+  googleCalendarUrl,
+  icsFileName,
+  isNextGatheringCancelled,
+} from './data/gathering'
+import { JoinForm } from './components/JoinForm'
 
 const YOUTUBE = 'https://www.youtube.com/@cheryloutten8100'
 const BOOK = 'https://www.cherylbay.com/'
+// TODO: inbox unconfirmed. fellowship@thebranches.ca is the address the site
+// has used so far, but King/Cheryl still need to confirm a real monitored
+// inbox before any form endpoint is wired (no form ID is set until then, so
+// the form only opens a mail draft and sends nothing itself).
 const CONTACT_EMAIL = 'fellowship@thebranches.ca'
+const ASK_LABEL = import.meta.env.VITE_FORMSPREE_FORM_ID
+  ? 'Ask about Saturday'
+  : 'Email us about Saturday'
+
+// [to confirm — Cheryl to supply] A 60–90 second welcome video of Cheryl in
+// a real home, saying what happens on a Saturday. Leave '' until a real
+// video URL is supplied. While it is empty, nothing renders — no slot, no
+// placeholder. Set it to a YouTube embed URL
+// (https://www.youtube-nocookie.com/embed/…) to play it on the page, or to
+// any other URL to link out to it instead.
+const WELCOME_VIDEO_URL: string = ''
 
 const NAV = [
   { href: '#new-here', label: 'New here' },
@@ -14,78 +41,89 @@ const NAV = [
   { href: '#join', label: 'Write to us' },
 ] as const
 
-const VIDEOS = [
-  {
-    id: '0n2rBHGGJYY',
-    title: 'How do you respond to stress',
-    src: 'media/cheryl-teaching.jpg',
-    width: 404,
-    height: 720,
-    portrait: true,
-  },
-  {
-    id: 'i1xwT8xnk_Q',
-    title: 'Finding release during brokenness and pain',
-    src: 'media/release.jpg',
-    width: 1080,
-    height: 720,
-    portrait: false,
-  },
-  {
-    id: 'cjD9VWG-iKo',
-    title: 'The destruction of Jealousy',
-    src: 'media/jealousy.jpg',
-    width: 1080,
-    height: 720,
-    portrait: false,
-  },
-  {
-    id: 'HN853kgLK40',
-    title: 'Twisted or Acceptable! How do your conversations rank before the Lord?',
-    src: 'media/conversations.jpg',
-    width: 1080,
-    height: 720,
-    portrait: false,
-  },
-] as const
-
+// First-visit FAQ. Answers are one paragraph each, from verified facts
+// unless marked [DRAFT — Cheryl to confirm] in the words file
+// (the-branches-words.md). The same questions and answers appear
+// word-for-word in the FAQPage JSON-LD in index.html — if you change one,
+// change the other, and re-check them against each other.
 const FAQ = [
   {
     q: 'When do you meet?',
-    a: 'Every Saturday, 7–9 pm Mountain Time. In homes around Calgary, and on Zoom.',
+    a: 'Every Saturday, Mountain Time. Meal 6–7 pm, then the gathering 7–9 pm, then dessert. In homes around Calgary, and on Zoom.',
   },
   {
     q: 'Where do you meet in Calgary?',
     a: 'Hosting rotates between members’ homes. After you write, we send the next address. We don’t post it here.',
   },
   {
-    q: 'Can I join online from another country?',
-    a: 'Yes. Online is through Zoom. People already join from Africa and North America. Tell us where you are and we’ll send the Zoom link for the next Saturday.',
+    q: 'Do I need to bring anything?',
+    a: 'No. First-time guests do not bring a dish — just come and join us for the meal at 6 pm. After that, members agree on a menu during the week and each brings a dish to the hosting home.',
   },
   {
-    q: 'How soon do you reply?',
-    a: 'Within a day.',
+    q: 'Can I just listen?',
+    a: 'Yes. You do not have to speak or pray aloud, and no one will ask you to. In person you can just listen. On Zoom your video can be on or off.',
   },
   {
-    q: 'Is there a meal?',
-    a: 'Yes. During the week members agree on what to cook. Each person brings their dish to the hosting home.',
+    // [DRAFT — Cheryl to confirm]
+    q: 'Do I have to believe already?',
+    a: 'No. Come once and listen. You do not have to decide that night whether you believe, or whether you will come back.',
   },
   {
-    q: 'Are children welcome?',
-    a: 'Yes. Children join. They have their own interactive sessions on the same topic being studied, so everyone is on the same page.',
+    q: 'What do children do?',
+    a: 'All ages are welcome. We start together, the children eat, then they have their own interactive sessions on the same topic being studied, so everyone is on the same page. Right now that is The Gospel of John. Put the number of children in your note when you write.',
   },
   {
-    q: 'What should I expect the first time?',
-    a: 'People will say hello. We read the Bible, pray, and talk. There is no stage.',
+    // [DRAFT — Cheryl to confirm]
+    q: 'What if I’m late, or need to leave early?',
+    a: 'Come when you can. The meal runs 6–7 pm and the gathering 7–9 pm, so coming at 7 is fine. If you need to leave before we finish, that is fine too — just let someone know on your way out.',
   },
   {
-    q: 'Do I need to commit before I come?',
-    a: 'No. Come once. You don’t have to decide that night whether you’ll come back.',
+    q: 'How does Zoom work?',
+    a: 'After you write, we send the Zoom link for the next Saturday. Your video can be on or off, and you can just listen. We do not post the link here.',
   },
 ] as const
 
-/** Set to a file under public/media when a real Saturday photo is ready. No stock. */
-const GATHERING_PHOTO: { src: string; width: number; height: number; alt: string } | null = null
+type Photo = { src: string; width: number; height: number; alt: string; caption: string }
+
+const PHOTOS = {
+  meal: {
+    src: 'media/gathering/meal-slow-cookers-1200.webp',
+    width: 1200,
+    height: 708,
+    alt: 'A slow cooker of soup with a ladle on a crowded table. Behind it, a person in red holds a plate.',
+    caption: 'Slow cookers on the meal table, and plates being filled.',
+  },
+  study: {
+    src: 'media/gathering/study-handout-1200.webp',
+    width: 1200,
+    height: 725,
+    alt: 'A person in a denim shirt holds a printed page of small text in a dim room with a coffee table.',
+    caption: 'A printed study sheet in someone’s hands.',
+  },
+  together: {
+    src: 'media/gathering/living-room-guitar-400.webp',
+    width: 400,
+    height: 300,
+    alt: 'Black and white photo of adults and children in a living room. One person plays a guitar, food is on a coffee table, and a screen with text is on the wall.',
+    caption: 'Adults and children together in a living room.',
+  },
+} satisfies Record<string, Photo>
+
+function PhotoFigure({ photo }: { photo: Photo }) {
+  return (
+    <figure className="photo">
+      <img
+        src={asset(photo.src)}
+        width={photo.width}
+        height={photo.height}
+        alt={photo.alt}
+        loading="lazy"
+        decoding="async"
+      />
+      <figcaption>{photo.caption}</figcaption>
+    </figure>
+  )
+}
 
 function asset(path: string) {
   return `${import.meta.env.BASE_URL}${path}`
@@ -93,7 +131,6 @@ function asset(path: string) {
 
 function App() {
   const [menuOpen, setMenuOpen] = useState(false)
-  const [mailOpened, setMailOpened] = useState(false)
   const [openFaq, setOpenFaq] = useState(0)
   const faqId = useId()
   const toggleRef = useRef<HTMLButtonElement>(null)
@@ -159,25 +196,6 @@ function App() {
     })
   }
 
-  function handleContact(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    const data = new FormData(event.currentTarget)
-    const name = String(data.get('name') || '').trim()
-    const email = String(data.get('email') || '').trim()
-    const place = String(data.get('place') || '').trim()
-    const city = String(data.get('city') || '').trim()
-    const message = String(data.get('message') || '').trim()
-    const lines = [`Name: ${name}`, `Email: ${email}`, `Joining from: ${place}`]
-    if (city) lines.push(`City or country: ${city}`)
-    lines.push('', message)
-    const subject = encodeURIComponent(
-      `The Branches: Saturday visit from ${name || 'a friend'}`,
-    )
-    const body = encodeURIComponent(lines.join('\n'))
-    window.location.href = `mailto:${CONTACT_EMAIL}?subject=${subject}&body=${body}`
-    setMailOpened(true)
-  }
-
   return (
     <div className="site">
       <div className="amb-grain" aria-hidden="true" />
@@ -231,12 +249,12 @@ function App() {
         <section id="top" className="hero">
           <div className="wrap hero__grid">
             <div className="hero__copy">
+              <p className="hero__eyebrow">The Branches</p>
               <h1 id="top-title" tabIndex={-1}>
-                The Branches
+                Saturday home fellowship in Calgary
               </h1>
               <p className="lede">
-                Home fellowship in Calgary. We read the Bible, pray, and talk. People also join
-                online.
+                We read the Bible, pray, and talk. People also join online.
               </p>
               <p className="verse">
                 <span>“I am the vine; you are the branches.”</span>
@@ -245,7 +263,7 @@ function App() {
               <SaturdayCard />
               <div className="hero__actions">
                 <a className="btn" href="#join">
-                  Email us about Saturday
+                  {ASK_LABEL}
                 </a>
                 <a className="text-link" href={YOUTUBE} target="_blank" rel="noreferrer">
                   Cheryl on YouTube
@@ -258,9 +276,9 @@ function App() {
                 src={asset('media/cheryl-teaching.jpg')}
                 width={404}
                 height={720}
-                alt="Pastor Cheryl Outten speaking, seated by a window."
+                alt="Pastor Cheryl Bay speaking, seated by a window."
               />
-              <figcaption>From her teaching “How do you respond to stress”.</figcaption>
+              <figcaption>From her teaching “How do you respond to stress?”.</figcaption>
             </figure>
           </div>
         </section>
@@ -274,61 +292,147 @@ function App() {
             <ol className="steps">
               <li>
                 <h3>Say who you are</h3>
-                <p>Your name, and whether you’re coming to a Calgary home or joining online.</p>
+                <p>Your name, whether you’re coming to a Calgary home or joining on Zoom, and how many adults and children.</p>
               </li>
               <li>
                 <h3>Get the next gathering</h3>
-                <p>We reply with the address or the link. Neither one is posted here.</p>
+                <p>We reply with the address or the link. Neither one is posted here. You do not need to bring a dish.</p>
               </li>
               <li>
                 <h3>Come that Saturday</h3>
                 <p>We read, pray, and talk. One visit is enough; you decide later about returning.</p>
               </li>
             </ol>
+            <WelcomeVideo />
           </div>
         </section>
 
         <section id="gather" className="section section--paper gather">
-          <div className="wrap gather__intro">
-            <h2 id="gather-title" tabIndex={-1}>
-              When we are together
-            </h2>
-            <p>
-              From 7 to 9 we sit with Scripture open, pray, and talk. There is no stage. Write to
-              us for the next home address or the online link.
-            </p>
-          </div>
-          <figure className="gather__photo">
-            <div className={`gather__frame ${GATHERING_PHOTO ? '' : 'gather__frame--empty'}`}>
-              {GATHERING_PHOTO ? (
-                <img
-                  src={asset(GATHERING_PHOTO.src)}
-                  width={GATHERING_PHOTO.width}
-                  height={GATHERING_PHOTO.height}
-                  alt={GATHERING_PHOTO.alt}
-                />
-              ) : (
-                <p className="gather__slot">
-                  A Saturday gathering photo will sit here when we have one.
-                </p>
-              )}
+          <div className="wrap gather__grid">
+            <div className="gather__intro">
+              <h2 id="gather-title" tabIndex={-1}>
+                When we are together
+              </h2>
+              <p>
+                Saturdays, in a member’s home in Calgary or on Zoom. People will say hello. There
+                is no stage.
+              </p>
+              <p>
+                We meet in the way of Acts 2:42–47: in homes, around a table, with the Bible
+                open — reading, praying, talking, and sharing a meal together. No stage, nothing
+                to perform.
+              </p>
+              <p>
+                <a className="text-link" href="#beliefs" onClick={(event) => goTo(event, '#beliefs')}>
+                  What we believe, in plain words
+                </a>
+              </p>
+              <h3 className="gather__timeline-title">A Saturday, minute by minute</h3>
+              <ol className="timeline">
+                <li>
+                  <span className="timeline__time">6:00 pm</span>
+                  <div>
+                    <h4>Arrive for the meal</h4>
+                    <p>
+                      The meal runs 6–7 pm, before we start. Members agree on a menu during the
+                      week and each brings a dish to the home. First-time guests do not bring
+                      one. Just come and join.
+                    </p>
+                    <PhotoFigure photo={PHOTOS.meal} />
+                  </div>
+                </li>
+                <li>
+                  <span className="timeline__time">7:00 pm</span>
+                  <div>
+                    <h4>We read the Bible together</h4>
+                    <p>Pastor Cheryl leads. We read, talk about it, and pray.</p>
+                    <PhotoFigure photo={PHOTOS.study} />
+                  </div>
+                </li>
+                <li>
+                  <span className="timeline__time">During the gathering</span>
+                  <div>
+                    <h4>Talk and prayer</h4>
+                    <p>
+                      We talk about what we read, and we pray. You do not have to speak or pray
+                      aloud — you can just listen.
+                    </p>
+                  </div>
+                </li>
+                <li>
+                  <span className="timeline__time">9:00 pm</span>
+                  <div>
+                    <h4>We finish</h4>
+                    <p>The gathering ends at 9 pm.</p>
+                  </div>
+                </li>
+                <li>
+                  <span className="timeline__time">After we finish</span>
+                  <div>
+                    <h4>Dessert</h4>
+                    <p>Dessert comes after we finish.</p>
+                  </div>
+                </li>
+                <li>
+                  <span className="timeline__time">On Zoom</span>
+                  <div>
+                    <h4>Join from wherever you are</h4>
+                    <p>
+                      Ask for the link and we send it for the next Saturday. Your video can be
+                      on or off.
+                    </p>
+                  </div>
+                </li>
+              </ol>
+              <p className="gather__welcome">
+                You can just listen. No question is stupid. Come willing to be there, whatever you
+                think you know or don’t know.
+              </p>
             </div>
-            <figcaption className="wrap">
-              {GATHERING_PHOTO
-                ? GATHERING_PHOTO.alt
-                : 'Gathering photo, added when we have one.'}
-            </figcaption>
-          </figure>
+            <aside className="children" aria-labelledby="children-title">
+              <PhotoFigure photo={PHOTOS.together} />
+              <h3 id="children-title">Children come too</h3>
+              <p>All ages are welcome. For children, the evening goes in this order.</p>
+              <ol className="kids-flow">
+                <li>We start together.</li>
+                <li>The children eat.</li>
+                <li>Then they join us.</li>
+              </ol>
+              <p>
+                Children have their own interactive sessions on the same topic being studied, so
+                everyone is on the same page. Right now that is {READING.title}.
+              </p>
+              <p>Put the number of children in your note when you write.</p>
+            </aside>
+          </div>
+          <PhotoStrip />
         </section>
 
-        <section id="pastor" className="section">
+        <section id="beliefs" className="section">
+          <div className="wrap narrow">
+            <h2 id="beliefs-title" tabIndex={-1}>
+              What we believe
+            </h2>
+            <p>In plain words.</p>
+            <ul className="beliefs">
+              {BELIEFS.map((sentence) => (
+                <li key={sentence}>{sentence}</li>
+              ))}
+            </ul>
+          </div>
+        </section>
+
+        <section id="pastor" className="section section--paper">
           <div className="wrap narrow">
             <h2 id="pastor-title" tabIndex={-1}>
-              Pastor Cheryl Outten
+              Pastor Cheryl Bay
             </h2>
             <p>
-              Cheryl leads The Branches and teaches from Scripture. A few recent messages sit
-              below. More are on her YouTube channel.
+              Pastor Cheryl Bay leads The Branches and teaches at the Saturday gatherings. She
+              is the author of <em>What Not to Say — How to Walk With The Wounded</em>, a book
+              for people in grief and the friends walking with them; her site is cherylbay.com.
+              A few of her recent messages are below, so you can hear her teach before you
+              come.
             </p>
             <p>
               <a className="text-link" href={YOUTUBE} target="_blank" rel="noreferrer">
@@ -339,44 +443,45 @@ function App() {
           </div>
         </section>
 
-        <section id="teachings" className="section section--paper">
+        <section id="teachings" className="section">
           <div className="wrap">
             <div className="section__head">
               <h2 id="teachings-title" tabIndex={-1}>
-                Recent teachings
+                Teachings
               </h2>
               <a className="text-link" href={YOUTUBE} target="_blank" rel="noreferrer">
                 Cheryl on YouTube
                 <span className="sr"> (opens in a new tab)</span>
               </a>
             </div>
+            <div className="teachings__current">
+              <h3>Currently studying</h3>
+              <p>
+                {READING.title}. Next gathering {NEXT_GATHERING.date}
+                {NEXT_GATHERING.passage ? ` — this Saturday: ${NEXT_GATHERING.passage}` : ''}.
+              </p>
+            </div>
+            {TEACHING_PLAYLIST_ID && (
+              <div className="video__embed">
+                <iframe
+                  src={`https://www.youtube-nocookie.com/embed/videoseries?list=${TEACHING_PLAYLIST_ID}`}
+                  title="Teachings playlist"
+                  allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                  allowFullScreen
+                  loading="lazy"
+                />
+              </div>
+            )}
+            <h3 className="teachings__archive">From the archive</h3>
             <div className="videos">
-              {VIDEOS.map((video) => (
-                <a
-                  key={video.id}
-                  className={`video ${video.portrait ? 'video--portrait' : ''}`}
-                  href={`https://www.youtube.com/watch?v=${video.id}`}
-                  target="_blank"
-                  rel="noreferrer"
-                >
-                  <span className="video__frame">
-                    <img
-                      src={asset(video.src)}
-                      width={video.width}
-                      height={video.height}
-                      alt=""
-                    />
-                    <span className="video__play" aria-hidden="true" />
-                  </span>
-                  <span className="video__title">{video.title}</span>
-                  <span className="sr"> (opens in a new tab)</span>
-                </a>
+              {TEACHINGS.map((teaching) => (
+                <TeachingCard key={teaching.id} teaching={teaching} />
               ))}
             </div>
           </div>
         </section>
 
-        <section id="faq" className="section">
+        <section id="faq" className="section section--paper">
           <div className="wrap faq">
             <div>
               <h2 id="faq-title" tabIndex={-1}>
@@ -422,64 +527,54 @@ function App() {
           </div>
         </section>
 
-        <section id="join" className="section section--paper">
+        <section id="join" className="section">
           <div className="wrap join">
             <div>
               <h2 id="join-title" tabIndex={-1}>
                 Write to us
               </h2>
-              <p>
-                Ask for the next Saturday. Say whether you’re coming in Calgary or joining
-                online.
+              <p className="join__note">
+                Tell us whether you are coming to a Calgary home or joining on Zoom, and how many
+                adults and children. We reply within a day with the address or the Zoom link.
+                We have a WhatsApp group for staying in touch between Saturdays — ask us about joining it when you write, and we will send you the invite.
               </p>
-              <SaturdayCard />
             </div>
-            <form className="form" onSubmit={handleContact}>
-              <label>
-                Name
-                <input name="name" type="text" autoComplete="name" required />
-              </label>
-              <label>
-                Email
-                <input name="email" type="email" autoComplete="email" required />
-              </label>
-              <label>
-                Where are you joining from?
-                <select name="place" required defaultValue="">
-                  <option value="" disabled>
-                    Choose one
-                  </option>
-                  <option>Calgary (in person)</option>
-                  <option>Elsewhere in Alberta</option>
-                  <option>North America (online)</option>
-                  <option>Africa (online)</option>
-                  <option>Other</option>
-                </select>
-              </label>
-              <label>
-                City or country (optional)
-                <input name="city" type="text" autoComplete="address-level2" />
-              </label>
-              <label>
-                Message
-                <textarea name="message" rows={4} required placeholder="I’d like to come this Saturday." />
-              </label>
-              <button className="btn btn--block" type="submit">
-                Email us about Saturday
-              </button>
-              {mailOpened ? (
-                <p className="form-note" role="status">
-                  Your mail app should open with the note drafted. Nothing leaves until you send
-                  it. If nothing opened, write to{' '}
-                  <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>.
-                </p>
-              ) : (
-                <p className="form-note">
-                  This opens a draft to <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>.
-                  Your mail app sends it, not this page.
-                </p>
-              )}
-            </form>
+            <JoinForm contactEmail={CONTACT_EMAIL} />
+          </div>
+        </section>
+
+        <section id="share" className="section section--paper share">
+          <div className="wrap share__inner">
+            <img
+              className="share__preview"
+              src={asset('media/the-branches-flyer-preview-448.webp')}
+              alt="The Branches flyer: Saturdays Around the Table. Meal at 6 pm, then gathering 7 to 9 pm Mountain Time, every Saturday, over a photo of a pot of food."
+              width={448}
+              height={560}
+              loading="lazy"
+              decoding="async"
+            />
+            <div>
+              <h2 id="share-title" tabIndex={-1}>
+                Share this flyer
+              </h2>
+              <p>
+                Know someone who might like to come? Post it or print it. Send them to this page
+                to ask about Saturday.
+              </p>
+              <ul className="share__links">
+                <li>
+                  <a className="btn" href={asset('media/the-branches-flyer-1080x1350.png')} download>
+                    Download for social (PNG)
+                  </a>
+                </li>
+                <li>
+                  <a className="text-link" href={asset('media/the-branches-flyer-8.5x11.pdf')} download>
+                    Download to print (PDF, letter size)
+                  </a>
+                </li>
+              </ul>
+            </div>
           </div>
         </section>
 
@@ -489,13 +584,14 @@ function App() {
               What Not to Say
             </h2>
             <p className="book__sub">How to Walk With The Wounded</p>
+            <p className="book__by">By Cheryl Bay.</p>
             <p>
               Cheryl wrote this for people in grief, and for the friends walking with them: what
-              to say, and what to leave unsaid.
+              to say, and what to leave unsaid. The book and her own site live at cherylbay.com.
             </p>
             <p>
               <a className="text-link" href={BOOK} target="_blank" rel="noreferrer">
-                Read about the book
+                Visit cherylbay.com
                 <span className="sr"> (opens in a new tab)</span>
               </a>
             </p>
@@ -509,7 +605,7 @@ function App() {
             <BranchMark />
             <div>
               <strong>The Branches</strong>
-              <p>Led by Pastor Cheryl Outten</p>
+              <p>Led by Pastor Cheryl Bay</p>
             </div>
           </div>
           <p className="footer__links">
@@ -524,13 +620,110 @@ function App() {
               FAQ
             </a>
           </p>
+          <p className="footer__access">
+            This site was self-checked for accessibility; it has not been independently audited.
+            If something is hard to use, please{' '}
+            <a href={`mailto:${CONTACT_EMAIL}`}>write to us</a>.
+          </p>
         </div>
       </footer>
     </div>
   )
 }
 
+function WelcomeVideo() {
+  if (!WELCOME_VIDEO_URL) return null
+  if (WELCOME_VIDEO_URL.includes('/embed/')) {
+    return (
+      <div className="welcome-video">
+        <div className="video__embed">
+          <iframe
+            src={WELCOME_VIDEO_URL}
+            title="A welcome from Cheryl"
+            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+            allowFullScreen
+            loading="lazy"
+          />
+        </div>
+      </div>
+    )
+  }
+  return (
+    <p className="welcome-video">
+      <a className="btn" href={WELCOME_VIDEO_URL} target="_blank" rel="noreferrer">
+        Watch a welcome from Cheryl
+        <span className="sr"> (opens in a new tab)</span>
+      </a>
+    </p>
+  )
+}
+
+// Gathering photos, added later by Cheryl/King. Renders nothing at all
+// while GALLERY_PHOTOS is empty — no section, no placeholder, no stock.
+function PhotoStrip() {
+  if (GALLERY_PHOTOS.length === 0) return null
+  return (
+    <div className="wrap gallery" aria-label="Photos from a Saturday">
+      {GALLERY_PHOTOS.map((photo) => (
+        <figure className="gallery__photo" key={photo.src}>
+          <img
+            src={asset(photo.src)}
+            width={photo.width}
+            height={photo.height}
+            alt={photo.alt}
+            loading="lazy"
+            decoding="async"
+          />
+          <figcaption>{photo.caption}</figcaption>
+        </figure>
+      ))}
+    </div>
+  )
+}
+
+function TeachingCard({ teaching }: { teaching: Teaching }) {
+  const [playing, setPlaying] = useState(false)
+  const meta = [teaching.date || String(teaching.year), teaching.passage, teaching.duration]
+    .filter(Boolean)
+    .join(' · ')
+  const watchUrl = `https://www.youtube.com/watch?v=${teaching.id}`
+  return (
+    <div className="video">
+      {playing ? (
+        <span className="video__embed">
+          <iframe
+            src={`https://www.youtube-nocookie.com/embed/${teaching.id}`}
+            title={teaching.title}
+            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+            allowFullScreen
+            loading="lazy"
+          />
+        </span>
+      ) : (
+        <button
+          type="button"
+          className="video__thumb"
+          onClick={() => setPlaying(true)}
+          aria-label={`Play ${teaching.title}`}
+        >
+          <span className="video__frame">
+            <img src={asset(teaching.src)} width={teaching.width} height={teaching.height} alt="" />
+            <span className="video__play" aria-hidden="true" />
+          </span>
+        </button>
+      )}
+      <span className="video__title">{teaching.title}</span>
+      <span className="video__date">{meta}</span>
+      <a className="text-link video__watch" href={watchUrl} target="_blank" rel="noreferrer">
+        Watch on YouTube
+        <span className="sr"> (opens in a new tab)</span>
+      </a>
+    </div>
+  )
+}
+
 function SaturdayCard() {
+  const cancelled = isNextGatheringCancelled()
   return (
     <div className="saturday" role="group" aria-label="When we meet">
       <div className="saturday__head">
@@ -538,16 +731,64 @@ function SaturdayCard() {
         <p className="saturday__day">Every Saturday</p>
       </div>
       <p className="saturday__time">7–9 pm Mountain Time</p>
+      <p className="saturday__next">This Saturday: {NEXT_GATHERING.date}</p>
+      {NEXT_GATHERING.passage && (
+        <p className="saturday__passage">This Saturday’s passage: {NEXT_GATHERING.passage}</p>
+      )}
+      {NEXT_GATHERING.note && <p className="saturday__note">{NEXT_GATHERING.note}</p>}
+      {cancelled ? (
+        <p className="saturday__cancelled" role="status">
+          No gathering on {NEXT_GATHERING.date}.
+        </p>
+      ) : (
+        <>
+          <div className="saturday__cal">
+            <button type="button" className="btn btn--cal" onClick={downloadIcs}>
+              Add to calendar (.ics)
+            </button>
+            <a
+              className="btn btn--cal btn--ghost"
+              href={googleCalendarUrl()}
+              target="_blank"
+              rel="noreferrer"
+            >
+              Google Calendar
+              <span className="sr"> (opens in a new tab)</span>
+            </a>
+          </div>
+          <p className="saturday__cal-note">
+            Apple / Outlook use the .ics file; Google Calendar opens in a new tab. One Saturday
+            only, not a repeating event.
+          </p>
+        </>
+      )}
       <ul>
         <li>Calgary homes; hosting rotates</li>
         <li>Online on Zoom</li>
-        <li>Shared meal: cook and bring what you agreed</li>
-        <li>Children join on the same study topic</li>
-        <li>Pastor Cheryl Outten</li>
-        <li>We reply within a day</li>
+        <li>Meal 6–7 pm before we start; dessert after</li>
+        <li>All ages welcome, with children’s sessions on the same topic</li>
+        <li>Pastor Cheryl Bay</li>
       </ul>
+      <p className="saturday__reading">
+        <span>Now reading</span>
+        {READING.title}
+        {READING.passage ? `, ${READING.passage}` : ''}
+        {READING.note && <small>{READING.note}</small>}
+      </p>
     </div>
   )
+}
+
+function downloadIcs() {
+  const blob = new Blob([buildIcs()], { type: 'text/calendar;charset=utf-8' })
+  const url = URL.createObjectURL(blob)
+  const link = document.createElement('a')
+  link.href = url
+  link.download = icsFileName()
+  document.body.appendChild(link)
+  link.click()
+  link.remove()
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000)
 }
 
 function BranchMark() {

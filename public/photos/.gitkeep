@@ -1,0 +1,3 @@
+# This folder holds real gathering photos, added later by Cheryl/King.
+# It is empty on purpose: the photo strip renders only when photos exist.
+# See "Adding a gathering photo" in the README, and src/data/photos.ts.
