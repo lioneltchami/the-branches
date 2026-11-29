@@ -191,7 +191,16 @@
 
 .hero h1 {
   margin: 0;
-  font-size: clamp(2.5rem, 6vw, 3.5rem);
+  font-size: clamp(2.25rem, 6vw, 3.25rem);
+}
+
+.hero__eyebrow {
+  margin: 0 0 0.5rem;
+  font-family: var(--font-ui);
+  font-size: 1rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: var(--rust);
 }
 
 .lede {
@@ -345,6 +354,56 @@
   color: var(--ink);
 }
 
+.saturday__passage {
+  margin: -0.4rem 0 0.75rem;
+  font-family: var(--font-ui);
+  font-size: 1rem;
+  color: var(--ink);
+}
+
+.saturday__note {
+  margin: -0.4rem 0 0.75rem;
+  font-family: var(--font-ui);
+  font-size: 1rem;
+  color: var(--ink);
+}
+
+.saturday__cancelled {
+  margin: 0 0 0.75rem;
+  font-family: var(--font-ui);
+  font-size: 1rem;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.saturday__cal {
+  display: grid;
+  gap: 0.6rem;
+  margin: 0 0 0.55rem;
+}
+
+.saturday__cal-note {
+  margin: 0 0 0.75rem;
+  font-family: var(--font-ui);
+  font-size: 0.88rem;
+  line-height: 1.45;
+  color: var(--muted);
+}
+
+.btn--cal {
+  width: 100%;
+}
+
+.btn--ghost {
+  background: var(--paper);
+  color: var(--ink);
+  border: 1px solid var(--ink);
+}
+
+.btn--ghost:hover {
+  background: var(--page);
+}
+
 .saturday ul {
   margin: 0;
   padding: 0;
@@ -487,34 +546,114 @@
   max-width: 40rem;
 }
 
-.parts {
+.gather__timeline-title {
   margin: 1.5rem 0 0;
+  font-size: 1.25rem;
+}
+
+.timeline {
+  list-style: none;
+  margin: 0.9rem 0 0;
+  padding: 0;
   border-top: 1px solid var(--line);
 }
 
-.parts > div {
+.timeline > li {
   display: grid;
   gap: 0.15rem;
   padding: 0.85rem 0;
   border-bottom: 1px solid var(--line);
 }
 
-.parts dt {
+.timeline__time {
   font-family: var(--font-ui);
   font-weight: 700;
   font-size: 1.05rem;
+  white-space: nowrap;
 }
 
-.parts dd {
+.timeline h4 {
+  margin: 0 0 0.2rem;
+  font-size: 1.1rem;
+}
+
+.timeline p {
   margin: 0;
   color: var(--muted);
 }
 
+.timeline .photo {
+  max-width: 32rem;
+}
+
 @media (min-width: 40rem) {
-  .parts > div {
+  .timeline > li {
     grid-template-columns: 11rem 1fr;
     gap: 1rem;
   }
+}
+
+.gallery {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1.25rem;
+  margin-top: 2rem;
+}
+
+.gallery__photo {
+  margin: 0;
+  flex: 1 1 14rem;
+  max-width: 20rem;
+  padding: 0.6rem 0.6rem 0.5rem;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  transform: rotate(-0.6deg);
+}
+
+.gallery__photo:nth-child(even) {
+  transform: rotate(0.6deg);
+}
+
+.gallery__photo img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.gallery__photo figcaption {
+  margin-top: 0.45rem;
+  font-family: var(--font-ui);
+  font-size: 0.85rem;
+  line-height: 1.4;
+  color: var(--muted);
+}
+
+.beliefs {
+  margin: 1.25rem 0 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 0.7rem;
+}
+
+.beliefs li {
+  padding-left: 0.85rem;
+  position: relative;
+}
+
+.beliefs li::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0.55em;
+  width: 0.35rem;
+  height: 0.35rem;
+  border-radius: 50%;
+  background: var(--rust);
+}
+
+.welcome-video {
+  margin: 1.5rem 0 0;
 }
 
 .photo {
@@ -606,9 +745,60 @@
   text-decoration: none;
 }
 
-.video--portrait {
-  flex-basis: 11.5rem;
-  max-width: 12.5rem;
+.teachings__current {
+  margin: 0 0 1.5rem;
+  padding: 1rem 1.05rem;
+  background: color-mix(in srgb, var(--rust) 6%, var(--paper));
+  border: 1px solid color-mix(in srgb, var(--rust) 28%, var(--line));
+  max-width: 40rem;
+}
+
+.teachings__current h3 {
+  margin: 0 0 0.3rem;
+  font-size: 1.05rem;
+}
+
+.teachings__current p {
+  margin: 0;
+}
+
+.teachings__archive {
+  margin: 0 0 1rem;
+  font-size: 1.25rem;
+}
+
+.video__thumb {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  text-align: left;
+}
+
+.video__embed {
+  display: block;
+  aspect-ratio: 16 / 9;
+  width: 100%;
+  max-width: 40rem;
+  background: var(--ink);
+}
+
+.video__embed iframe {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 0;
+}
+
+.teachings__current + .video__embed {
+  margin-bottom: 1.5rem;
+}
+
+.video__watch {
+  justify-self: start;
+  font-size: 0.95rem;
 }
 
 .video__frame {
@@ -859,6 +1049,11 @@
   font-style: italic;
 }
 
+.book__by {
+  font-family: var(--font-ui);
+  font-weight: 600;
+}
+
 .footer {
   background: var(--ink);
   color: var(--paper);
@@ -907,6 +1102,20 @@
 }
 
 .footer__links a {
+  color: var(--paper);
+  text-underline-offset: 0.18em;
+}
+
+.footer__access {
+  grid-column: 1 / -1;
+  margin: 0;
+  font-family: var(--font-ui);
+  font-size: 0.9rem;
+  line-height: 1.5;
+  color: #e4ddd4;
+}
+
+.footer__access a {
   color: var(--paper);
   text-underline-offset: 0.18em;
 }
